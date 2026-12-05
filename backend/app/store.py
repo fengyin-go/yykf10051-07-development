@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from typing import Any
 
 from app.seed import SEED_ROWS
 
@@ -18,6 +19,9 @@ class Store:
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS workflow_docs (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
             )
             db.executemany(
                 "INSERT OR IGNORE INTO modules VALUES (?,?)",
@@ -51,6 +55,40 @@ class Store:
             "SELECT records FROM modules WHERE name=?", (module,)
         ).fetchone()
         return json.loads(row[0]) if row else []
+
+    def load_doc(self, name: str, default: Any = None) -> Any:
+        """读取工作流文档（领办/批次/凭据/接收等聚合数据）。"""
+        with closing(self.connect()) as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS workflow_docs "
+                "(name TEXT PRIMARY KEY, records TEXT NOT NULL)"
+            )
+            row = db.execute(
+                "SELECT records FROM workflow_docs WHERE name=?", (name,)
+            ).fetchone()
+        if row is None:
+            return {} if default is None else default
+        return json.loads(row[0])
+
+    @contextmanager
+    def edit_doc(self, name: str):
+        """对工作流文档做读-改-写，BEGIN IMMEDIATE 串行化并发领取/办理。"""
+        with closing(self.connect()) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS workflow_docs "
+                "(name TEXT PRIMARY KEY, records TEXT NOT NULL)"
+            )
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT records FROM workflow_docs WHERE name=?", (name,)
+            ).fetchone()
+            doc = json.loads(row[0]) if row else {}
+            yield doc
+            db.execute(
+                "INSERT INTO workflow_docs(name, records) VALUES (?,?) "
+                "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                (name, json.dumps(doc, ensure_ascii=False)),
+            )
 
     def module_names(self):
         return sorted(SEED_ROWS)

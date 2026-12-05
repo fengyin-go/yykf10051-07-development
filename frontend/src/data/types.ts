@@ -19,6 +19,8 @@ export type ModuleMeta = {
   actionTargets: Record<string, string>
   hold?: { action: string; source: string; match_field: string; source_status: string; message: string } | null
   metrics: string[]
+  /** 特殊工作台：裂缝模块使用桩号-方向检索与选段领办交接视图。 */
+  workflow?: 'crack-handover'
 }
 
 export type PageResult = {

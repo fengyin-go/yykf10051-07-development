@@ -49,3 +49,11 @@ SERVICES: dict[str, BaseModuleService] = {
 
 def service_for(module: str) -> BaseModuleService | None:
     return SERVICES.get(module)
+
+
+# 裂缝领办交接是裂缝模块的专项能力，保留几个常见的别名 key，
+# 使按独立“裂缝交接”模块接入的调用方也能分派到同一个 CrackService
+# （裂缝身份始终落在 crack 模块，不会产生第二份裂缝记录）。
+SERVICES.setdefault("crack_handover", SERVICES["crack"])
+SERVICES.setdefault("crack-handover", SERVICES["crack"])
+SERVICES.setdefault("crackHandover", SERVICES["crack"])
